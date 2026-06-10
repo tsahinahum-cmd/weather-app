@@ -1,0 +1,102 @@
+# =============================================================================
+# k8s/argocd-application.yaml
+# =============================================================================
+# ArgoCD Application manifest for the Weather App.
+#
+# This tells ArgoCD:
+#   - WHERE the desired state lives (your GitHub repo + path)
+#   - WHERE to deploy it (Kubernetes cluster + namespace)
+#   - HOW to sync (automated or manual)
+#
+# Prerequisites:
+#   1. ArgoCD installed in your cluster
+#      kubectl create namespace argocd
+#      kubectl apply -n argocd -f https://raw.githubusercontent.com/argoproj/argo-cd/stable/manifests/install.yaml
+#
+#   2. Create the target namespace
+#      kubectl create namespace weather-app
+#
+#   3. Create the API key secret in the target namespace
+#      kubectl create secret generic weather-api-secret \
+#        --from-literal=OPENWEATHER_API_KEY=<your_key> \
+#        -n weather-app
+#
+#   4. Apply this manifest to the argocd namespace
+#      kubectl apply -f k8s/argocd-application.yaml -n argocd
+#
+# After applying, ArgoCD will watch your repo and automatically deploy
+# (or sync on demand) whenever the Helm chart changes.
+# =============================================================================
+
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: weather-app
+  namespace: argocd              # ArgoCD Application objects always live here
+
+  # Finalizer ensures ArgoCD cleans up child resources when this Application
+  # is deleted (cascading delete)
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+
+  labels:
+    app: weather-app
+    environment: production
+
+spec:
+  # ── Which ArgoCD project this app belongs to ────────────────────────────────
+  project: default
+
+  # ── Source: where the desired state (Helm chart) lives ──────────────────────
+  source:
+    # ↓ Replace with your actual GitHub repo URL
+    repoURL: https://github.com/<YOUR_GITHUB_USERNAME>/devops-final-project.git
+    targetRevision: main         # Branch, tag, or commit SHA to track
+
+    # Path inside the repo where the Helm chart lives
+    path: helm/weather-app
+
+    helm:
+      # Override values at deploy time (supplement or replace values.yaml)
+      values: |
+        image:
+          repository: <YOUR_DOCKERHUB_USERNAME>/weather-app
+          tag: latest
+        weather:
+          city: "Tel Aviv"
+          date: "2024-12-31"
+
+  # ── Destination: where to deploy in the cluster ────────────────────────────
+  destination:
+    # 'https://kubernetes.default.svc' = the same cluster ArgoCD is running in
+    server: https://kubernetes.default.svc
+    namespace: weather-app       # Target namespace (must exist beforehand)
+
+  # ── Sync policy ────────────────────────────────────────────────────────────
+  syncPolicy:
+    automated:
+      # Automatically deploy when ArgoCD detects drift from the desired state
+      selfHeal: true
+      # Automatically prune resources that are no longer defined in Git
+      prune: true
+
+    syncOptions:
+      # Create the namespace if it doesn't exist
+      - CreateNamespace=true
+      # Validate manifests against the Kubernetes API server before applying
+      - Validate=true
+      # Use server-side apply for better conflict resolution
+      - ServerSideApply=true
+
+  # ── Health check overrides (optional) ──────────────────────────────────────
+  # By default ArgoCD tracks standard resource health.
+  # No overrides needed for a simple Job workload.
+
+  # ── Ignore differences that are managed outside of GitOps ──────────────────
+  ignoreDifferences:
+    # The Job's spec.selector is immutable once created; ignore diffs there
+    - group: batch
+      kind: Job
+      jsonPointers:
+        - /spec/selector
+        - /spec/template/metadata/labels

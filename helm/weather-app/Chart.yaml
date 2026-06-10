@@ -1,0 +1,31 @@
+# =============================================================================
+# helm/weather-app/Chart.yaml
+# =============================================================================
+# Helm chart metadata for the Weather App.
+# Helm uses this file to identify and version the chart.
+# =============================================================================
+
+apiVersion: v2                          # Helm 3 chart API version
+name: weather-app
+description: >
+  A Helm chart for deploying the Weather App on Kubernetes.
+  The app accepts a city name and future date, then prints current and
+  forecast weather using the OpenWeatherMap API.
+
+type: application                        # 'application' (deployed) vs 'library'
+
+# Chart version – bump this whenever you change the chart templates/values
+version: 0.1.0
+
+# App version – should match the Docker image tag you want to deploy
+appVersion: "latest"
+
+keywords:
+  - weather
+  - openweathermap
+  - python
+  - cli
+
+maintainers:
+  - name: DevOps Student
+    email: student@example.com

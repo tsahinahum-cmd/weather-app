@@ -1,0 +1,76 @@
+{{/*
+=============================================================================
+helm/weather-app/templates/job.yaml
+=============================================================================
+Kubernetes Job that runs the weather app as a one-shot task.
+A Job is used (rather than a Deployment) because the app has a defined
+start and end – it prints weather and exits.
+=============================================================================
+*/}}
+
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ include "weather-app.fullname" . }}
+  labels:
+    {{- include "weather-app.labels" . | nindent 4 }}
+  {{- with .Values.commonLabels }}
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  # Retry the pod up to backoffLimit times before marking the Job as failed
+  backoffLimit: {{ .Values.job.backoffLimit }}
+
+  # Automatically delete the Job and pods after completion
+  ttlSecondsAfterFinished: {{ .Values.job.ttlSecondsAfterFinished }}
+
+  template:
+    metadata:
+      labels:
+        {{- include "weather-app.selectorLabels" . | nindent 8 }}
+    spec:
+      # Never restart a completed/failed container inside a Job pod
+      restartPolicy: Never
+
+      {{- with .Values.podSecurityContext }}
+      securityContext:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+
+      containers:
+        - name: weather-app
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+
+          # Pass city and date as positional CLI arguments (see Dockerfile ENTRYPOINT)
+          args:
+            - {{ .Values.weather.city | quote }}
+            - {{ .Values.weather.date | quote }}
+
+          # Inject the API key from the Kubernetes Secret as an env variable
+          env:
+            - name: OPENWEATHER_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.apiKeySecret.name }}
+                  key: {{ .Values.apiKeySecret.key }}
+
+          {{- with .Values.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

@@ -1,0 +1,60 @@
+# =============================================================================
+# helm/weather-app/values.yaml
+# =============================================================================
+# Default configuration values for the weather-app Helm chart.
+# Override any value with:
+#   helm install weather-app ./helm/weather-app --set key=value
+# or by providing your own values file:
+#   helm install weather-app ./helm/weather-app -f my-values.yaml
+# =============================================================================
+
+# ── Docker image ──────────────────────────────────────────────────────────────
+image:
+  repository: your-dockerhub-username/weather-app   # ← replace with your username
+  tag: latest
+  pullPolicy: IfNotPresent                           # Always | IfNotPresent | Never
+
+# ── Weather query parameters (passed as CLI args to the container) ─────────────
+weather:
+  city: "Tel Aviv"          # City to query
+  date: "2024-12-25"        # Future date in YYYY-MM-DD format
+
+# ── OpenWeatherMap API key (stored as a Kubernetes Secret) ────────────────────
+# The actual key value is NOT stored here.
+# Create the secret manually before deploying:
+#   kubectl create secret generic weather-api-secret \
+#     --from-literal=OPENWEATHER_API_KEY=<your_key>
+apiKeySecret:
+  name: weather-api-secret          # Name of the k8s Secret object
+  key: OPENWEATHER_API_KEY          # Key inside the Secret
+
+# ── Kubernetes Job settings ───────────────────────────────────────────────────
+# The app runs as a one-shot Job (not a long-running Deployment)
+job:
+  # How many times Kubernetes should retry if the pod fails
+  backoffLimit: 3
+  # Automatically clean up the Job and its pods after completion (seconds)
+  ttlSecondsAfterFinished: 300      # 5 minutes
+
+# ── Resource requests and limits ─────────────────────────────────────────────
+resources:
+  requests:
+    cpu: "100m"
+    memory: "64Mi"
+  limits:
+    cpu: "200m"
+    memory: "128Mi"
+
+# ── Pod security context ──────────────────────────────────────────────────────
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 1000
+  fsGroup: 2000
+
+# ── Node selector, tolerations, affinity (optional) ──────────────────────────
+nodeSelector: {}
+tolerations: []
+affinity: {}
+
+# ── Labels added to all resources ─────────────────────────────────────────────
+commonLabels: {}

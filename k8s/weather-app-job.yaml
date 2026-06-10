@@ -1,0 +1,72 @@
+# =============================================================================
+# k8s/weather-app-job.yaml
+# =============================================================================
+# Plain Kubernetes Job manifest (alternative to the Helm chart).
+# Use this if you prefer not to use Helm with ArgoCD.
+#
+# Prerequisites:
+#   kubectl create secret generic weather-api-secret \
+#     --from-literal=OPENWEATHER_API_KEY=<your_key> \
+#     -n weather-app
+#
+# Deploy manually:
+#   kubectl apply -f k8s/weather-app-job.yaml -n weather-app
+# =============================================================================
+
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: weather-app
+  labels:
+    app: weather-app
+
+---
+
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: weather-app-job
+  namespace: weather-app
+  labels:
+    app: weather-app
+    version: "1.0.0"
+spec:
+  backoffLimit: 3
+  ttlSecondsAfterFinished: 300     # Auto-delete 5 min after completion
+
+  template:
+    metadata:
+      labels:
+        app: weather-app
+    spec:
+      restartPolicy: Never
+
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+
+      containers:
+        - name: weather-app
+          # ↓ Replace with your Docker Hub username
+          image: <YOUR_DOCKERHUB_USERNAME>/weather-app:latest
+          imagePullPolicy: Always
+
+          # Positional CLI arguments: <city> <YYYY-MM-DD>
+          args:
+            - "Tel Aviv"
+            - "2024-12-31"
+
+          env:
+            - name: OPENWEATHER_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: weather-api-secret
+                  key: OPENWEATHER_API_KEY
+
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "64Mi"
+            limits:
+              cpu: "200m"
+              memory: "128Mi"
